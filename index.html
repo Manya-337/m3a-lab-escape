@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M3A - The Lab Escape</title>
+  <style>
+    :root {
+      --bg-dark: #0b0f17;
+      --bg-panel: #131a26;
+      --bg-card: #192233;
+      --border-dim: #28354d;
+      --cyan: #00d8ff;
+      --amber: #ffbe0b;
+      --green: #2ee585;
+      --red: #ff4d4d;
+      --orange: #ff6b2b;
+      --purple: #d946ef;
+      --teal: #2dd4bf;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      user-select: none;
+    }
+
+    .mono {
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    /* Main Container */
+    .app-shell {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      background: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      padding: 4px 9px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .badge-cyan { color: var(--cyan); border-color: rgba(0, 216, 255, 0.35); }
+    .badge-amber { color: var(--amber); border-color: rgba(255, 190, 11, 0.35); }
+    .badge-green { color: var(--green); border-color: rgba(46, 229, 133, 0.35); }
+    .badge-red { color: var(--red); border-color: rgba(255, 77, 77, 0.35); }
+    .badge-purple { color: var(--purple); border-color: rgba(217, 70, 239, 0.35); }
+
+    .hud-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-dim);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .hud-btn.active {
+      background: rgba(0, 216, 255, 0.16);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Game Stage */
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 2px solid var(--border-dim);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 720px;
+      max-height: 64vh;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      background: #0e131d;
+      border-radius: 8px;
+      border: 1px solid #222e42;
+    }
+
+    /* Legend Strip */
+    .legend-bar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: 10px;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    /* Touch / On-Screen Controls */
+    .dpad-container {
+      display: flex;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 42px);
+      gap: 6px;
+    }
+
+    .dpad button {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .dpad button:active {
+      background: var(--cyan);
+      color: #000;
+    }
+
+    /* Overlays & Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 10, 16, 0.86);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .modal {
+      background: var(--bg-panel);
+      border: 2px solid var(--border-dim);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-cyan { border-color: var(--cyan); }
+    .modal-green { border-color: var(--green); }
+    .modal-red { border-color: var(--red); }
+
+    .modal-title {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .modal-sub {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      text-align: center;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .input-group {
+      margin-bottom: 14px;
+    }
+
+    .input-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .text-input {
+      width: 100%;
+      background: var(--bg-dark);
+      border: 1.5px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--cyan);
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: var(--cyan);
+      color: #061019;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.99);
+    }
+
+    .btn-green { background: var(--green); color: #05160d; }
+    .btn-amber { background: var(--amber); color: #191202; }
+
+    /* Code Box in Puzzle */
+    .code-box {
+      background: #090d14;
+      border: 1px solid #253248;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 10px 0 14px 0;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+    }
+
+    .feedback-msg {
+      color: var(--orange);
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      min-height: 20px;
+      text-align: center;
+    }
+
+    /* Quote Card */
+    .quote-card {
+      background: rgba(0, 216, 255, 0.07);
+      border-left: 3px solid var(--cyan);
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin: 14px 0;
+    }
+
+    .quote-text {
+      font-style: italic;
+      font-size: 0.94rem;
+      color: #e2e8f0;
+      line-height: 1.45;
+    }
+
+    .quote-author {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--cyan);
+      text-align: right;
+    }
+
+    /* Hall of Fame Table */
+    .hof-box {
+      margin-top: 16px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-dim);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .hof-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .hof-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--amber);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .clear-btn {
+      background: transparent;
+      border: 1px solid var(--border-dim);
+      color: var(--text-muted);
+      border-radius: 5px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .clear-btn:hover {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .hof-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .hof-table th {
+      text-align: left;
+      color: var(--text-muted);
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--border-dim);
+      font-weight: 600;
+    }
+
+    .hof-table td {
+      padding: 6px 6px;
+      border-bottom: 1px solid rgba(40, 53, 77, 0.45);
+    }
+
+    .hof-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .highlight-row {
+      background: rgba(0, 216, 255, 0.12);
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- Top HUD -->
+    <div class="hud-bar">
+      <div class="hud-group">
+        <span class="badge badge-cyan mono" id="hudPlayer">AGENT: EXPLORER</span>
+        <span class="badge mono" id="hudLevel">LVL 1/3</span>
+        <span class="badge badge-red mono" id="hudKey">KEY: MISSING</span>
+        <span class="badge badge-amber mono" id="hudScore">PTS: 0</span>
+        <span class="badge badge-green mono" id="hudTime">75s</span>
+      </div>
+      <div class="hud-group">
+        <span class="badge badge-purple mono hidden" id="hudBuffs">SHIELD</span>
+        <button class="hud-btn" id="btnLight" title="Shortcut: F">Light: OFF [F]</button>
+        <button class="hud-btn" id="btnMute" title="Shortcut: M">SFX: ON [M]</button>
+      </div>
+    </div>
+
+    <!-- Main Game Canvas -->
+    <div class="stage-wrapper">
+      <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <!-- Visual Key / Legend -->
+    <div class="legend-bar">
+      <span class="legend-item"><span class="dot" style="background:#00d8ff;"></span>You</span>
+      <span class="legend-item"><span class="dot" style="background:#ffbe0b;"></span>Exit Key</span>
+      <span class="legend-item"><span class="dot" style="background:#ff6b2b;"></span>Patrol Bot / Trap</span>
+      <span class="legend-item"><span class="dot" style="background:#d946ef; border-radius:50%;"></span>Speed Boost</span>
+      <span class="legend-item"><span class="dot" style="background:#e2f1ff; border-radius:50%;"></span>Trap Shield</span>
+      <span class="legend-item"><span class="dot" style="background:#2dd4bf;"></span>+10s Crystal</span>
+    </div>
+
+    <!-- On-screen Touch / Mouse D-Pad -->
+    <div class="dpad-container">
+      <div class="dpad">
+        <div></div>
+        <button id="padUp" aria-label="Up">▲</button>
+        <div></div>
+        <button id="padLeft" aria-label="Left">◄</button>
+        <button id="padDown" aria-label="Down">▼</button>
+        <button id="padRight" aria-label="Right">►</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- START SCREEN MODAL -->
+  <div class="overlay" id="startModal">
+    <div class="modal modal-cyan">
+      <div class="modal-title mono" style="color: var(--cyan);">M3A - THE LAB ESCAPE</div>
+      <div class="modal-sub">
+        Navigate the containment maze, collect the <strong>Yellow Key</strong>, dodge patrolling security bots, and crack <strong>Python Security Locks</strong> to escape.
+      </div>
+
+      <div class="input-group">
+        <label class="input-label" for="playerNameInput">Enter Player Name</label>
+        <input
+          type="text"
+          id="playerNameInput"
+          class="text-input mono"
+          placeholder="e.g., Nitu, Raveesh, Explorer..."
+          maxlength="18"
+        />
+      </div>
+
+      <button class="primary-btn mono" id="btnStartGame">START MISSION [SPACE]</button>
+
+      <!-- Hall of Fame on Start Screen -->
+      <div class="hof-box">
+        <div class="hof-header">
+          <span class="hof-title">Hall of Fame (Offline Leaderboard)</span>
+          <button class="clear-btn" id="btnClearScores">Clear History</button>
+        </div>
+        <table class="hof-table mono">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Player</th>
+              <th>Score</th>
+              <th>Lvl</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="startHofBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PYTHON PUZZLE MODAL -->
+  <div class="overlay hidden" id="puzzleModal">
+    <div class="modal modal-cyan">
+      <div class="modal-title mono" style="color: var(--amber);">SECURITY TERMINAL LOCK</div>
+      <div class="modal-sub" id="puzzlePrompt">Solve this Python challenge to unlock the sector exit:</div>
+      <div class="code-box mono" id="puzzleCode"></div>
+
+      <div class="input-group">
+        <label class="input-label" for="puzzleAnswerInput">Your Output / Answer</label>
+        <input
+          type="text"
+          id="puzzleAnswerInput"
+          class="text-input mono"
+          placeholder="Type answer and press Enter..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="feedback-msg mono" id="puzzleFeedback"></div>
+      <button class="primary-btn btn-amber mono" id="btnSubmitPuzzle">VERIFY &amp; UNLOCK [ENTER]</button>
+    </div>
+  </div>
+
+  <!-- END OF RUN (VICTORY / GAME OVER) MODAL -->
+  <div class="overlay hidden" id="endModal">
+    <div class="modal" id="endModalCard">
+      <div class="modal-title mono" id="endTitle">ESCAPED THE LAB!</div>
+      <div class="modal-sub" id="endSubtitle">Outstanding work, Explorer!</div>
+
+      <div class="stat-grid mono">
+        <div class="stat-card">
+          <div class="stat-label">Final Score</div>
+          <div class="stat-val" style="color: var(--amber);" id="endScore">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Best Score</div>
+          <div class="stat-val" style="color: var(--cyan);" id="endBest">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Outcome</div>
+          <div class="stat-val" style="color: var(--green);" id="endOutcome">ESCAPED</div>
+        </div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-text" id="endQuoteText"></div>
+        <div class="quote-author" id="endQuoteAuthor"></div>
+      </div>
+
+      <button class="primary-btn btn-green mono" id="btnPlayAgain">PLAY AGAIN [R]</button>
+
+      <div class="hof-box">
+        <div class="hof-header">
+          <span class="hof-title">Top Explorers Leaderboard</span>
+        </div>
+        <table class="hof-table mono">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Player</th>
+              <th>Score</th>
+              <th>Lvl</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="endHofBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const TILE = 40;
+
+    // --- Synthesized Offline Web Audio SFX ---
+    let audioCtx = null;
+    let isMuted = false;
+
+    function playTone(startFreq, endFreq, durationSec, type = "sine", vol = 0.14) {
+      if (isMuted) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(startFreq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), audioCtx.currentTime + durationSec);
+
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationSec);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + durationSec);
+      } catch (e) {}
+    }
+
+    const sfx = {
+      key: () => playTone(520, 960, 0.16, "triangle", 0.16),
+      powerup: () => playTone(420, 1040, 0.2, "sine", 0.15),
+      hit: () => playTone(210, 75, 0.25, "sawtooth", 0.16),
+      unlock: () => playTone(587, 1174, 0.28, "triangle", 0.18),
+    };
+
+    // --- 3 Guaranteed-Solvable Levels ---
+    // W=Wall, P=Player, K=Key, T=Static Trap, M=Patrol Bot, B=Speed, H=Shield, C=+10s Crystal, E=Exit
+    const LEVELS = [
+      [
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WP.....W....M......W",
+        "W.WWWW.W.WWWWWWWWW.W",
+        "W....W...W....B....W",
+        "WWWW.WWWWW.WWWWWWW.W",
+        "W.....C....W.....W.W",
+        "W.WWWWWWWWWW.WWW.W.W",
+        "W.W.....H..W.W...W.W",
+        "W.W.WWWWWW.W.W.WWW.W",
+        "W.W......W...W.....W",
+        "W.WWWWWW.WWWWWWWWW.W",
+        "W......W.....C.....W",
+        "WWWWWW.WWWWWWWWWWW.W",
+        "WK...............E.W",
+        "WWWWWWWWWWWWWWWWWWWW",
+      ],
+      [
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WP...M...W...C.....W",
+        "W.WWWWWW.W.WWWWWWW.W",
+        "W..B...W...W.....W.W",
+        "WWWWWW.WWWWW.WWW.W.W",
+        "W......W.....W...W.W",
+        "W.WWWWWW.WWWWWWW.W.W",
+        "W........W..M....W.W",
+        "WWWWWWWW.W.WWWWWWW.W",
+        "W....H...W...W..C..W",
+        "W.WWWWWWWWWW.W.WWW.W",
+        "W....T.....W...W...W",
+        "WWWWWWWWWW.WWWWW.WWW",
+        "WK...............E.W",
+        "WWWWWWWWWWWWWWWWWWWW",
+      ],
+  [
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WP.....W....M......W",
+        "W.WWWW.W.WWWWWWWW..W",
+        "W....W...W....B....W",
+        "W.WW.WWWWW.WWWWWW..W",
+        "W....M.....W.......W",
+        "W.WWWWWWWWWW.WWWW..W",
+        "W.W.....H....W...C.W",
+        "W.W.WWWWWWWWWW.WW..W",
+        "W.W........W.......W",
+        "W.WWWWWWWW.WWWWWW..W",
+        "W...T......W....M..W",
+        "W.WWWWWWWWWW.WWWW..W",
+        "WK................EW",
+        "WWWWWWWWWWWWWWWWWWWW",
+      ],
+    ];
+
+    // --- Python Knowledge Security Questions ---
+    const PYTHON_PUZZLES = [
+      {
+        prompt: "What does this Python snippet print?",
+        code: "x = 2 + 3 * 4\nprint(x)",
+        answers: ["14"],
+      },
+      {
+        prompt: "What is the output of this string slice?",
+        code: "word = 'PYTHON'\nprint(word[1:4])",
+        answers: ["yth", "'yth'", '"yth"'],
+      },
+      {
+        prompt: "What value is printed at the end?",
+        code: "nums = [10, 20, 30, 40]\nprint(len(nums) + nums[0])",
+        answers: ["14"],
+      },
+      {
+        prompt: "What does this loop output?",
+        code: "total = 0\nfor i in range(4):\n    total += i\nprint(total)",
+        answers: ["6"],
+      },
+      {
+        prompt: "What is the result of this boolean expression?",
+        code: "a = 5\nb = 10\nprint(a < b and b == 10)",
+        answers: ["true"],
+      },
+      {
+        prompt: "What does this dictionary lookup print?",
+        code: "lab = {'code': 'M3A', 'level': 3}\nprint(lab['code'].lower())",
+        answers: ["m3a", "'m3a'", '"m3a"'],
+      },
+      {
+        prompt: "What is printed by this list comprehension?",
+        code: "vals = [n * 2 for n in [1, 2, 3]]\nprint(vals[-1])",
+        answers: ["6"],
+      },
+    ];
+
+    // --- Meaningful End-of-Run Quotes ---
+    const QUOTES = [
+      {
+        text: "Programs must be written for people to read, and only incidentally for machines to execute.",
+        author: "— Harold Abelson",
+      },
+      {
+        text: "First, solve the problem. Then, write the code.",
+        author: "— John Johnson",
+      },
+      {
+        text: "Every great developer you know got there by solving problems they were unqualified to solve until they actually did it.",
+        author: "— Patrick McKenzie",
+      },
+      {
+        text: "Debugging is like being the detective in a crime movie where you are also the murderer.",
+        author: "— Filipe Fortes",
+      },
+      {
+        text: "Simplicity is the soul of efficiency — in mazes and in Python.",
+        author: "— Austin Freeman",
+      },
+      {
+        text: "Knowledge is power, especially when a security terminal stands between you and the exit.",
+        author: "— M3A Lab Archive",
+      },
+    ];
+
+    // --- Persistent Offline Hall of Fame ---
+    const STORAGE_KEY = "m3a_lab_escape_scores_v1";
+
+    function loadLeaderboard() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRunToLeaderboard(entry) {
+      const list = loadLeaderboard();
+      list.push(entry);
+      list.sort((a, b) => b.score - a.score || b.level - a.level);
+      const top10 = list.slice(0, 10);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(top10));
+      } catch (e) {}
+      return top10;
+    }
+
+    function renderLeaderboard(tbodyId, highlightId = null) {
+      const tbody = document.getElementById(tbodyId);
+      const list = loadLeaderboard();
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:10px;">No runs recorded yet. Be the first!</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list
+        .slice(0, 6)
+        .map((item, idx) => {
+          const isCurrent = highlightId && item.id === highlightId;
+          const statusColor = item.status === "ESCAPED" ? "#2ee585" : "#ff6b2b";
+          return `
+            <tr class="${isCurrent ? "highlight-row" : ""}">
+              <td>#${idx + 1}</td>
+              <td>${escapeHtml(item.name)}</td>
+              <td>${item.score}</td>
+              <td>${item.level}/3</td>
+              <td style="color:${statusColor};">${item.status}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[m]));
+    }
+
+    // --- Game State ---
+    let state = "START"; // START, PLAYING, PUZZLE, ENDED
+    let playerName = "Explorer";
+    let currentLevel = 0;
+    let score = 0;
+    let levelTime = 75;
+    let bonusSeconds = 0;
+    let timeLeft = 75;
+    let levelStartTimestamp = 0;
+
+    let walls = [];
+    let staticTraps = [];
+    let bots = [];
+    let speedBoosts = [];
+    let shields = [];
+    let timeCrystals = [];
+    let keyObj = null;
+    let exitObj = null;
+    let startPos = { x: 47, y: 47 };
+    let player = { x: 47, y: 47, w: 26, h: 26 };
+
+    let hasKey = false;
+    let hasShield = false;
+    let speedBoostUntil = 0;
+    let flashlightOn = false;
+    let hitFlashAlpha = 0;
+
+    let activePuzzle = null;
+    let usedPuzzleIndices = [];
+
+    const keysDown = {};
+
+    function initLevel(idx) {
+      walls = [];
+      staticTraps = [];
+      bots = [];
+      speedBoosts = [];
+      shields = [];
+      timeCrystals = [];
+      hasKey = false;
+      hasShield = false;
+      speedBoostUntil = 0;
+      bonusSeconds = 0;
+
+      const grid = LEVELS[idx];
+      const botSpeed = 2 + idx * 0.55;
+
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < grid[r].length; c++) {
+          const cell = grid[r][c];
+          const x = c * TILE;
+          const y = r * TILE;
+
+          if (cell === "W") {
+            walls.push({ x, y, w: TILE, h: TILE });
+          } else if (cell === "P") {
+            startPos = { x: x + 7, y: y + 7 };
+            player = { x: x + 7, y: y + 7, w: 26, h: 26 };
+          } else if (cell === "K") {
+            keyObj = { x: x + 10, y: y + 10, w: 20, h: 20 };
+          } else if (cell === "T") {
+            staticTraps.push({ x: x + 8, y: y + 8, w: 24, h: 24 });
+          } else if (cell === "M") {
+            const horizontal = Math.random() < 0.75;
+            bots.push({
+              x: x + 7,
+              y: y + 7,
+              w: 26,
+              h: 26,
+              vx: horizontal ? (Math.random() < 0.5 ? botSpeed : -botSpeed) : 0,
+              vy: !horizontal ? (Math.random() < 0.5 ? botSpeed : -botSpeed) : 0,
+              speed: botSpeed,
+            });
+          } else if (cell === "B") {
+            speedBoosts.push({ x: x + 11, y: y + 11, w: 18, h: 18 });
+          } else if (cell === "H") {
+            shields.push({ x: x + 11, y: y + 11, w: 18, h: 18 });
+          } else if (cell === "C") {
+            timeCrystals.push({ x: x + 11, y: y + 11, w: 18, h: 18 });
+          } else if (cell === "E") {
+            exitObj = { x, y, w: TILE, h: TILE };
+          }
+        }
+      }
+      levelStartTimestamp = performance.now();
+    }
+
+    function rectsOverlap(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function startNewGame() {
+      const rawName = document.getElementById("playerNameInput").value.trim();
+      playerName = rawName || "Explorer";
+      currentLevel = 0;
+      score = 0;
+      usedPuzzleIndices = [];
+      initLevel(0);
+      document.getElementById("startModal").classList.add("hidden");
+      document.getElementById("endModal").classList.add("hidden");
+      document.getElementById("puzzleModal").classList.add("hidden");
+      state = "PLAYING";
+      updateHud();
+    }
+
+    function openPuzzleModal() {
+      state = "PUZZLE";
+      let available = PYTHON_PUZZLES.map((_, i) => i).filter((i) => !usedPuzzleIndices.includes(i));
+      if (available.length === 0) {
+        usedPuzzleIndices = [];
+        available = PYTHON_PUZZLES.map((_, i) => i);
+      }
+      const chosenIdx = available[Math.floor(Math.random() * available.length)];
+      usedPuzzleIndices.push(chosenIdx);
+      activePuzzle = PYTHON_PUZZLES[chosenIdx];
+
+      document.getElementById("puzzlePrompt").textContent = `${playerName}, solve this Python lock to exit Level ${currentLevel + 1}:`;
+      document.getElementById("puzzleCode").textContent = activePuzzle.code;
+      document.getElementById("puzzleFeedback").textContent = "";
+      const input = document.getElementById("puzzleAnswerInput");
+      input.value = "";
+      document.getElementById("puzzleModal").classList.remove("hidden");
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function verifyPuzzleAnswer() {
+      if (state !== "PUZZLE" || !activePuzzle) return;
+      const ans = document.getElementById("puzzleAnswerInput").value.trim().toLowerCase();
+      if (activePuzzle.answers.includes(ans)) {
+        sfx.unlock();
+        score += 150 + timeLeft * 5;
+        document.getElementById("puzzleModal").classList.add("hidden");
+        currentLevel++;
+        if (currentLevel < LEVELS.length) {
+          initLevel(currentLevel);
+          state = "PLAYING";
+          updateHud();
+        } else {
+          finishGame(true);
+        }
+      } else {
+        sfx.hit();
+        document.getElementById("puzzleFeedback").textContent = "Access Denied! Check the Python logic and try again.";
+        document.getElementById("puzzleAnswerInput").value = "";
+        document.getElementById("puzzleAnswerInput").focus();
+      }
+    }
+
+    function finishGame(escaped) {
+      state = "ENDED";
+      const runId = Date.now() + Math.random();
+      const statusText = escaped ? "ESCAPED" : "LOCKDOWN";
+      const reachedLvl = escaped ? LEVELS.length : currentLevel + 1;
+
+      const updatedList = saveRunToLeaderboard({
+        id: runId,
+        name: playerName,
+        score: score,
+        level: reachedLvl,
+        status: statusText,
+      });
+
+      const bestScore = updatedList.length > 0 ? updatedList[0].score : score;
+      const quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+
+      const card = document.getElementById("endModalCard");
+      const title = document.getElementById("endTitle");
+      const sub = document.getElementById("endSubtitle");
+      const outcomeEl = document.getElementById("endOutcome");
+
+      if (escaped) {
+        card.className = "modal modal-green";
+        title.textContent = "ESCAPED THE LAB!";
+        title.style.color = "var(--green)";
+        sub.textContent = `Brilliant run, ${playerName}! You bypassed all security terminals.`;
+        outcomeEl.textContent = "ESCAPED";
+        outcomeEl.style.color = "var(--green)";
+      } else {
+        card.className = "modal modal-red";
+        title.textContent = "LOCKDOWN! TIME EXPIRED";
+        title.style.color = "var(--red)";
+        sub.textContent = `Good effort, ${playerName}! One more run and you'll crack it.`;
+        outcomeEl.textContent = "LOCKDOWN";
+        outcomeEl.style.color = "var(--red)";
+      }
+
+      document.getElementById("endScore").textContent = score;
+      document.getElementById("endBest").textContent = bestScore;
+      document.getElementById("endQuoteText").textContent = `"${quote.text}"`;
+      document.getElementById("endQuoteAuthor").textContent = quote.author;
+
+      renderLeaderboard("endHofBody", runId);
+      document.getElementById("endModal").classList.remove("hidden");
+      updateHud();
+    }
+
+    function updateHud() {
+      document.getElementById("hudPlayer").textContent = `AGENT: ${playerName.toUpperCase()}`;
+      document.getElementById("hudLevel").textContent = `LVL ${Math.min(currentLevel + 1, LEVELS.length)}/${LEVELS.length}`;
+
+      const keyEl = document.getElementById("hudKey");
+      if (hasKey) {
+        keyEl.textContent = "KEY: FOUND";
+        keyEl.className = "badge badge-green mono";
+      } else {
+        keyEl.textContent = "KEY: MISSING";
+        keyEl.className = "badge badge-red mono";
+      }
+
+      document.getElementById("hudScore").textContent = `PTS: ${score}`;
+      document.getElementById("hudTime").textContent = `${timeLeft}s`;
+
+      const now = performance.now();
+      const speedActive = now < speedBoostUntil;
+      const buffsEl = document.getElementById("hudBuffs");
+      const activeBuffs = [];
+      if (hasShield) activeBuffs.push("SHIELD");
+      if (speedActive) activeBuffs.push("SPEED");
+
+      if (activeBuffs.length > 0) {
+        buffsEl.textContent = activeBuffs.join(" + ");
+        buffsEl.classList.remove("hidden");
+      } else {
+        buffsEl.classList.add("hidden");
+      }
+    }
+
+    function updateGame(now) {
+      if (state !== "PLAYING") return;
+
+      const elapsedSec = (now - levelStartTimestamp) / 1000;
+      timeLeft = Math.max(0, Math.ceil(levelTime + bonusSeconds - elapsedSec));
+      if (timeLeft <= 0) {
+        sfx.hit();
+        finishGame(false);
+        return;
+      }
+
+      const speed = now < speedBoostUntil ? 5.8 : 3.8;
+      let dx = 0;
+      let dy = 0;
+
+      if (keysDown["ArrowLeft"] || keysDown["KeyA"] || keysDown["TouchLeft"]) dx -= speed;
+      if (keysDown["ArrowRight"] || keysDown["KeyD"] || keysDown["TouchRight"]) dx += speed;
+      if (keysDown["ArrowUp"] || keysDown["KeyW"] || keysDown["TouchUp"]) dy -= speed;
+      if (keysDown["ArrowDown"] || keysDown["KeyS"] || keysDown["TouchDown"]) dy += speed;
+
+      // Move X & resolve wall collision
+      player.x += dx;
+      for (const w of walls) {
+        if (rectsOverlap(player, w)) {
+          if (dx > 0) player.x = w.x - player.w;
+          else if (dx < 0) player.x = w.x + w.w;
+        }
+      }
+
+      // Move Y & resolve wall collision
+      player.y += dy;
+      for (const w of walls) {
+        if (rectsOverlap(player, w)) {
+          if (dy > 0) player.y = w.y - player.h;
+          else if (dy < 0) player.y = w.y + w.h;
+        }
+      }
+
+      // Update Patrol Bots
+      for (const b of bots) {
+        b.x += b.vx;
+        let hitX = false;
+        for (const w of walls) {
+          if (rectsOverlap(b, w)) {
+            if (b.vx > 0) b.x = w.x - b.w;
+            else if (b.vx < 0) b.x = w.x + w.w;
+            b.vx *= -1;
+            hitX = true;
+            break;
+          }
+        }
+        if (hitX && b.vy === 0 && Math.random() < 0.35) {
+          b.vx = 0;
+          b.vy = Math.random() < 0.5 ? b.speed : -b.speed;
+        }
+
+        b.y += b.vy;
+        for (const w of walls) {
+          if (rectsOverlap(b, w)) {
+            if (b.vy > 0) b.y = w.y - b.h;
+            else if (b.vy < 0) b.y = w.y + w.h;
+            b.vy *= -1;
+            break;
+          }
+        }
+      }
+
+      // Pickups
+      for (let i = speedBoosts.length - 1; i >= 0; i--) {
+        if (rectsOverlap(player, speedBoosts[i])) {
+          speedBoosts.splice(i, 1);
+          speedBoostUntil = now + 6000;
+          score += 50;
+          sfx.powerup();
+        }
+      }
+
+      for (let i = shields.length - 1; i >= 0; i--) {
+        if (rectsOverlap(player, shields[i])) {
+          shields.splice(i, 1);
+          hasShield = true;
+          score += 50;
+          sfx.powerup();
+        }
+      }
+
+      for (let i = timeCrystals.length - 1; i >= 0; i--) {
+        if (rectsOverlap(player, timeCrystals[i])) {
+          timeCrystals.splice(i, 1);
+          bonusSeconds += 10;
+          score += 75;
+          sfx.powerup();
+        }
+      }
+
+      // Key pickup
+      if (!hasKey && keyObj && rectsOverlap(player, keyObj)) {
+        hasKey = true;
+        score += 100;
+        sfx.key();
+      }
+
+      // Hazard collision
+      const hitHazard =
+        staticTraps.some((t) => rectsOverlap(player, t)) ||
+        bots.some((b) => rectsOverlap(player, b));
+
+      if (hitHazard) {
+        hitFlashAlpha = 0.48;
+        sfx.hit();
+        if (hasShield) {
+          hasShield = false;
+        }
+        player.x = startPos.x;
+        player.y = startPos.y;
+      }
+
+      // Exit check
+      if (hasKey && exitObj && rectsOverlap(player, exitObj)) {
+        openPuzzleModal();
+      }
+
+      updateHud();
+    }
+
+    function drawGame(now) {
+      ctx.fillStyle = "#0e131d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle grid lines on floor
+      ctx.strokeStyle = "rgba(40, 53, 77, 0.22)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= canvas.width; x += TILE) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += TILE) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      // Walls
+      for (const w of walls) {
+        ctx.fillStyle = "#2b384e";
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.strokeStyle = "#425575";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
+      }
+
+      // Static Traps
+      for (const t of staticTraps) {
+        ctx.fillStyle = "#ff5429";
+        ctx.beginPath();
+        ctx.roundRect(t.x, t.y, t.w, t.h, 5);
+        ctx.fill();
+      }
+
+      // Patrol Bots
+      const pulse = Math.sin(now * 0.008) * 2;
+      for (const b of bots) {
+        ctx.fillStyle = "#ff6b2b";
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, 6);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff3b0";
+        ctx.beginPath();
+        ctx.arc(b.x + b.w / 2, b.y + b.h / 2, Math.max(3, 5 + pulse * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Speed Boosts
+      for (const sp of speedBoosts) {
+        ctx.fillStyle = "#d946ef";
+        ctx.beginPath();
+        ctx.arc(sp.x + sp.w / 2, sp.y + sp.h / 2, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Shields
+      for (const sh of shields) {
+        ctx.strokeStyle = "#e2f1ff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sh.x + sh.w / 2, sh.y + sh.h / 2, 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Time Crystals (+10s)
+      for (const tc of timeCrystals) {
+        const cx = tc.x + tc.w / 2;
+        const cy = tc.y + tc.h / 2;
+        ctx.fillStyle = "#2dd4bf";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 10);
+        ctx.lineTo(cx + 10, cy);
+        ctx.lineTo(cx, cy + 10);
+        ctx.lineTo(cx - 10, cy);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Yellow Key
+      if (!hasKey && keyObj) {
+        ctx.fillStyle = "#ffbe0b";
+        ctx.beginPath();
+        ctx.roundRect(keyObj.x, keyObj.y, keyObj.w, keyObj.h, 5);
+        ctx.fill();
+      }
+
+      // Exit Door
+      if (exitObj) {
+        ctx.fillStyle = hasKey ? "#2ee585" : "#b93838";
+        ctx.beginPath();
+        ctx.roundRect(exitObj.x + 2, exitObj.y + 2, exitObj.w - 4, exitObj.h - 4, 6);
+        ctx.fill();
+      }
+
+      // Player
+      ctx.fillStyle = "#00d8ff";
+      ctx.beginPath();
+      ctx.roundRect(player.x, player.y, player.w, player.h, 6);
+      ctx.fill();
+
+      if (hasShield) {
+        ctx.strokeStyle = "#e2f1ff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 19, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Flashlight Mode Overlay
+      if (flashlightOn && state === "PLAYING") {
+        const px = player.x + player.w / 2;
+        const py = player.y + player.h / 2;
+
+        ctx.save();
+        const grad = ctx.createRadialGradient(px, py, 55, px, py, 155);
+        grad.addColorStop(0, "rgba(6, 9, 15, 0)");
+        grad.addColorStop(1, "rgba(6, 9, 15, 0.94)");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Beacon pings for Key & Exit in dark mode
+        const ringR = 14 + Math.sin(now * 0.007) * 4;
+        if (!hasKey && keyObj) {
+          ctx.strokeStyle = "rgba(255, 190, 11, 0.7)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(keyObj.x + keyObj.w / 2, keyObj.y + keyObj.h / 2, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (exitObj) {
+          ctx.strokeStyle = "rgba(46, 229, 133, 0.7)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(exitObj.x + exitObj.w / 2, exitObj.y + exitObj.h / 2, ringR + 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Hit Red Flash
+      if (hitFlashAlpha > 0) {
+        ctx.fillStyle = `rgba(255, 50, 50, ${hitFlashAlpha})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        hitFlashAlpha = Math.max(0, hitFlashAlpha - 0.03);
+      }
+    }
+
+    function loop(now) {
+      updateGame(now);
+      drawGame(now);
+      requestAnimationFrame(loop);
+    }
+
+    // --- Event Listeners ---
+    window.addEventListener("keydown", (e) => {
+      keysDown[e.code] = true;
+
+      if (state === "START" && e.code === "Space" && document.activeElement.id !== "playerNameInput") {
+        e.preventDefault();
+        startNewGame();
+      } else if (state === "PLAYING") {
+        if (e.code === "KeyF") toggleLight();
+        if (e.code === "KeyM") toggleMute();
+      } else if (state === "PUZZLE" && e.code === "Enter") {
+        e.preventDefault();
+        verifyPuzzleAnswer();
+      } else if (state === "ENDED" && e.code === "KeyR") {
+        e.preventDefault();
+        startNewGame();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keysDown[e.code] = false;
+    });
+
+    function toggleLight() {
+      flashlightOn = !flashlightOn;
+      const btn = document.getElementById("btnLight");
+      btn.textContent = `Light: ${flashlightOn ? "ON" : "OFF"} [F]`;
+      btn.classList.toggle("active", flashlightOn);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      const btn = document.getElementById("btnMute");
+      btn.textContent = `SFX: ${isMuted ? "MUTED" : "ON"} [M]`;
+    }
+
+    document.getElementById("btnLight").addEventListener("click", toggleLight);
+    document.getElementById("btnMute").addEventListener("click", toggleMute);
+    document.getElementById("btnStartGame").addEventListener("click", startNewGame);
+    document.getElementById("playerNameInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") startNewGame();
+    });
+    document.getElementById("btnSubmitPuzzle").addEventListener("click", verifyPuzzleAnswer);
+    document.getElementById("btnPlayAgain").addEventListener("click", startNewGame);
+    document.getElementById("btnClearScores").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderLeaderboard("startHofBody");
+    });
+
+    // Touch / Mouse D-pad bindings
+    function bindPadButton(btnId, flagName) {
+      const btn = document.getElementById(btnId);
+      const press = (e) => {
+        e.preventDefault();
+        keysDown[flagName] = true;
+      };
+      const release = (e) => {
+        e.preventDefault();
+        keysDown[flagName] = false;
+      };
+      btn.addEventListener("mousedown", press);
+      btn.addEventListener("mouseup", release);
+      btn.addEventListener("mouseleave", release);
+      btn.addEventListener("touchstart", press, { passive: false });
+      btn.addEventListener("touchend", release, { passive: false });
+    }
+
+    bindPadButton("padUp", "TouchUp");
+    bindPadButton("padDown", "TouchDown");
+    bindPadButton("padLeft", "TouchLeft");
+    bindPadButton("padRight", "TouchRight");
+
+    // Initial render
+    initLevel(0);
+    renderLeaderboard("startHofBody");
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
